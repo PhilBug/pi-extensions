@@ -8,6 +8,7 @@ Personal extensions for the [pi](https://pi.dev) coding agent.
 | [save-default-model](#save-default-model) | `/model-default` opens the `/model` picker and saves the choice as the default for new sessions    |
 | [hide-bedrock](#hide-bedrock)             | Hides the Amazon Bedrock provider that an ambient `AWS_PROFILE` turns on, and a few retired models |
 | [cmux-meta](#cmux-meta)                   | Read existing cmux panels, compare their status, and draft replies from a META workspace           |
+| [session-search](#session-search)         | Find excerpts from prior Pi sessions without resuming them                                         |
 
 ## Install
 
@@ -61,11 +62,22 @@ Run `/skill:cmux-meta status` from a META workspace and confirm the panels to tr
 
 Installation does not start a timer. To enable one, follow the [schedule reference](skills/cmux-meta/references/schedule.md). It requires a `pi-subagents` build with `schedule_precheck` and a restricted observer that cannot fall back to a more privileged agent.
 
+## session-search
+
+Run `/find-sessions --role=user --since=2026-11-25 --max=5 search terms` to find excerpts from older Pi sessions, newest first. Results appear in the TUI and are saved as a custom entry, not sent to the model. The current session is excluded from search, but its exports can include the saved excerpts; review them before sharing.
+
+For agent-assisted history search, start Pi with `PI_SESSION_SEARCH_ENABLE_TOOLS=1` to register `search_sessions` and `read_session`. These tools use Pi's model-visible projection of the last persisted branch: replaced or omitted text, abandoned branches, and messages compacted out of context are not returned. Use this only in trusted sessions: retrieved excerpts still enter the model's context. Model queries are literal text; only the manual command accepts `/pattern/flags`. A complex regular expression can stall the manual search. The extension makes no network calls and creates no separate index.
+
+It supports Pi's default session store and custom flat session directories. `PI_SESSION_SEARCH_ROOT` selects an explicit root. Files over 5 MiB are skipped by default; raise `PI_SESSION_SEARCH_MAX_BYTES` for a known larger session and narrow the search to that work. Search covers user and assistant text. The manual command searches raw history, including abandoned branches and original text retained after context edits. Model tools include assistant tool calls only on explicit request.
+
+Vendored from [Adobe's pi-session-search at `5a36613`](https://github.com/adobe/pi-session-search/tree/5a36613b70098544126a79c1bdc3c02f6829d9c1), under [Apache-2.0](extensions/session-search/LICENSE) with its [copyright notice](extensions/session-search/COPYRIGHT). The original extensions in this repository remain under [MIT](LICENSE).
+
 ## Development
 
 ```bash
 bun install
-bun run check   # Biome lint + format check, same as CI
-bun run fix     # apply fixes and formatting
-bun test       # run the cmux-meta fixture tests
+bun run check                    # Biome lint + format check, same as CI
+bun run fix                      # apply fixes and formatting
+bun run typecheck:session-search # check against the pinned Pi SDK
+bun test                         # run all tests
 ```
