@@ -18,7 +18,10 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 function setup(mode = "tui") {
 	const handlers = new Map<string, (event: unknown, ctx: unknown) => void>();
-	const calls: { context: { messages: { content: string }[] }; options: { signal: AbortSignal } }[] = [];
+	const calls: {
+		context: { messages: { content: string }[] };
+		options: { signal: AbortSignal; reasoning?: string };
+	}[] = [];
 	const state = {
 		editor: "",
 		idle: true,
@@ -36,9 +39,9 @@ function setup(mode = "tui") {
 		sessionManager: { getBranch: () => state.branch },
 		modelRegistry: {
 			find: () => (state.modelFound ? {} : undefined),
-			complete: (_model: unknown, context: never, options: never) => {
+			streamSimple: (_model: unknown, context: never, options: never) => {
 				calls.push({ context, options });
-				return state.reply();
+				return { result: () => state.reply() };
 			},
 		},
 		ui: {
@@ -80,6 +83,7 @@ function setup(mode = "tui") {
 const env = { ...process.env };
 beforeEach(() => {
 	delete process.env.PI_HINT_MODEL;
+	delete process.env.PI_HINT_THINKING;
 	delete process.env.PI_HINT_AUTO_MS;
 });
 afterEach(() => {
@@ -116,6 +120,26 @@ test("sends the last exchange and earlier prompts, without tool results", async 
 		assistant: "done",
 		earlier_prompts: ["first"],
 	});
+});
+
+test("thinks at medium unless PI_HINT_THINKING says otherwise", async () => {
+	for (const [value, expected] of [
+		["", "medium"],
+		["low", "low"],
+		["off", undefined],
+	] as const) {
+		process.env.PI_HINT_THINKING = value;
+		const t = setup();
+		t.press(TAB);
+		await settle();
+		expect(t.calls[0]?.options.reasoning).toBe(expected);
+	}
+	process.env.PI_HINT_THINKING = "hgih";
+	const t = setup();
+	t.press(TAB);
+	await settle();
+	expect(t.shown()).toBe("Unknown PI_HINT_THINKING level hgih");
+	expect(t.calls).toHaveLength(0);
 });
 
 test("waiting and held Tabs do not ask again or insert early", async () => {

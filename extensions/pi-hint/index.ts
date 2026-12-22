@@ -4,10 +4,13 @@ import { isKeyRelease, isKeyRepeat, matchesKey, Text, type TUI } from "@earendil
 
 // Tab in an empty editor asks a small model for the next prompt; a second Tab inserts it.
 // PI_HINT_MODEL=provider/model  model for the separate request
+// PI_HINT_THINKING=medium       off, minimal, low, medium, high, xhigh or max
 // PI_HINT_AUTO_MS=10000         also ask on its own this long after a reply (off when unset)
 
 const ID = "pi-hint";
-const DEFAULT_MODEL = "github-copilot/gpt-6-luna";
+const DEFAULT_MODEL = "github-copilot/gemini-helium";
+const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+const DEFAULT_THINKING = "medium";
 const TIMEOUT_MS = 12_000;
 // Reasoning counts against this limit. At 256, reasoning models stop before they write the hint.
 const MAX_TOKENS = 1024;
@@ -85,6 +88,8 @@ function parseDelay(value: string | undefined): number | undefined {
 
 export default function (pi: ExtensionAPI) {
 	const modelName = process.env.PI_HINT_MODEL?.trim() || DEFAULT_MODEL;
+	const thinkingName = process.env.PI_HINT_THINKING?.trim() || DEFAULT_THINKING;
+	const thinking = THINKING_LEVELS.find((level) => level === thinkingName);
 	const autoDelay = parseDelay(process.env.PI_HINT_AUTO_MS);
 	let enabled = true;
 	let session: ExtensionContext | undefined;
@@ -162,16 +167,23 @@ export default function (pi: ExtensionAPI) {
 			const slash = modelName.indexOf("/");
 			const model = ctx.modelRegistry.find(modelName.slice(0, slash), modelName.slice(slash + 1));
 			if (!model) return finish(`Hint model ${modelName} not found, set PI_HINT_MODEL`);
+			if (!thinking) return finish(`Unknown PI_HINT_THINKING level ${thinkingName}`);
 
 			const request = AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]);
-			const reply = await ctx.modelRegistry.complete(
+			const stream = ctx.modelRegistry.streamSimple(
 				model,
 				{
 					systemPrompt: INSTRUCTIONS,
 					messages: [{ role: "user", content: JSON.stringify(conversation), timestamp: Date.now() }],
 				},
-				{ signal: request, maxTokens: MAX_TOKENS, cacheRetention: "none" },
+				{
+					signal: request,
+					maxTokens: MAX_TOKENS,
+					cacheRetention: "none",
+					reasoning: thinking === "off" ? undefined : thinking,
+				},
 			);
+			const reply = await stream.result();
 			if (signal.aborted) return;
 			if (request.aborted) return finish("Hint timed out");
 			if (reply.stopReason !== "stop") return finish(`Hint failed (${reply.stopReason})`);
@@ -249,7 +261,7 @@ export default function (pi: ExtensionAPI) {
 				enabled = arg === "on";
 			}
 			const auto = autoDelay === undefined ? "Tab only" : `Tab, or ${autoDelay} ms after a reply`;
-			ctx.ui.notify(`pi-hint: ${enabled ? "on" : "off"} | ${modelName} | ${auto}`, "info");
+			ctx.ui.notify(`pi-hint: ${enabled ? "on" : "off"} | ${modelName} | thinking ${thinkingName} | ${auto}`, "info");
 		},
 	});
 }

@@ -77,10 +77,11 @@ Vendored from [Adobe's pi-session-search at `5a36613`](https://github.com/adobe/
 
 After a reply, press <kbd>Tab</kbd> in the empty editor. A small model suggests your next prompt below the editor. Press <kbd>Tab</kbd> again to insert it, then edit it or send it with <kbd>Enter</kbd>. <kbd>Esc</kbd> or typing dismisses it.
 
-| Setting           | Default                     | What it does                                                             |
-| ----------------- | --------------------------- | ------------------------------------------------------------------------ |
-| `PI_HINT_MODEL`   | `github-copilot/gpt-6-luna` | Model for the hint, as `provider/model` from `pi --list-models`          |
-| `PI_HINT_AUTO_MS` | unset (off)                 | Also ask without <kbd>Tab</kbd>, this many milliseconds after each reply |
+| Setting            | Default                        | What it does                                                              |
+| ------------------ | ------------------------------ | ------------------------------------------------------------------------- |
+| `PI_HINT_MODEL`    | `github-copilot/gemini-helium` | Model for the hint, as `provider/model` from `pi --list-models`           |
+| `PI_HINT_THINKING` | `medium`                       | Thinking level: `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
+| `PI_HINT_AUTO_MS`  | unset (off)                    | Also ask without <kbd>Tab</kbd>, this many milliseconds after each reply  |
 
 `/hint` shows the current settings. `/hint off` and `/hint on` toggle the extension for the session.
 
