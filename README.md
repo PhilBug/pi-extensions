@@ -9,6 +9,7 @@ Personal extensions for the [pi](https://pi.dev) coding agent.
 | [hide-bedrock](#hide-bedrock)             | Hides the Amazon Bedrock provider that an ambient `AWS_PROFILE` turns on, and a few retired models |
 | [cmux-meta](#cmux-meta)                   | Read existing cmux panels, compare their status, and draft replies from a META workspace           |
 | [session-search](#session-search)         | Find excerpts from prior Pi sessions without resuming them                                         |
+| [pi-hint](#pi-hint)                       | Press <kbd>Tab</kbd> in an empty editor to get a suggested next prompt                             |
 
 ## Install
 
@@ -71,6 +72,21 @@ For agent-assisted history search, start Pi with `PI_SESSION_SEARCH_ENABLE_TOOLS
 It supports Pi's default session store and custom flat session directories. `PI_SESSION_SEARCH_ROOT` selects an explicit root. Files over 5 MiB are skipped by default; raise `PI_SESSION_SEARCH_MAX_BYTES` for a known larger session and narrow the search to that work. Search covers user and assistant text. The manual command searches raw history, including abandoned branches and original text retained after context edits. Model tools include assistant tool calls only on explicit request.
 
 Vendored from [Adobe's pi-session-search at `5a36613`](https://github.com/adobe/pi-session-search/tree/5a36613b70098544126a79c1bdc3c02f6829d9c1), under [Apache-2.0](extensions/session-search/LICENSE) with its [copyright notice](extensions/session-search/COPYRIGHT). The original extensions in this repository remain under [MIT](LICENSE).
+
+## pi-hint
+
+After a reply, press <kbd>Tab</kbd> in the empty editor. A small model suggests your next prompt below the editor. Press <kbd>Tab</kbd> again to insert it, then edit it or send it with <kbd>Enter</kbd>. <kbd>Esc</kbd> or typing dismisses it.
+
+| Setting           | Default                     | What it does                                                             |
+| ----------------- | --------------------------- | ------------------------------------------------------------------------ |
+| `PI_HINT_MODEL`   | `github-copilot/gpt-6-luna` | Model for the hint, as `provider/model` from `pi --list-models`          |
+| `PI_HINT_AUTO_MS` | unset (off)                 | Also ask without <kbd>Tab</kbd>, this many milliseconds after each reply |
+
+`/hint` shows the current settings. `/hint off` and `/hint on` toggle the extension for the session.
+
+> [!NOTE]
+> - Each hint is a separate model request. It sends the end of your last prompt and of the reply, plus the start of up to five earlier prompts, to the provider of `PI_HINT_MODEL`. Tool results, images and thinking are left out, but the text itself can quote them.
+> - <kbd>Tab</kbd> in an empty editor no longer opens Pi's file completion once the session has a finished reply. It still works after you type something.
 
 ## Development
 
