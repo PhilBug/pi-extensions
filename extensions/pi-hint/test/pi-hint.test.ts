@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import piHint, { parseHint } from "../index.ts";
 
@@ -29,6 +32,7 @@ function setup(mode = "tui") {
 		branch: [user("add a retry"), assistant("Added it. Tests not run yet.")] as unknown[],
 		reply: async (): Promise<unknown> => answer("Run the tests"),
 		modelFound: true,
+		requested: "",
 	};
 	let key: ((data: string) => { consume?: boolean } | undefined) | undefined;
 	let widget: { render(width: number): string[] } | undefined;
@@ -38,7 +42,10 @@ function setup(mode = "tui") {
 		hasPendingMessages: () => false,
 		sessionManager: { getBranch: () => state.branch },
 		modelRegistry: {
-			find: () => (state.modelFound ? {} : undefined),
+			find: (provider: string, id: string) => {
+				state.requested = `${provider}/${id}`;
+				return state.modelFound ? {} : undefined;
+			},
 			streamSimple: (_model: unknown, context: never, options: never) => {
 				calls.push({ context, options });
 				return { result: () => state.reply() };
@@ -81,7 +88,9 @@ function setup(mode = "tui") {
 }
 
 const env = { ...process.env };
+const writeConfig = (text: string) => writeFileSync(join(process.env.PI_CODING_AGENT_DIR ?? "", "pi-hint.json"), text);
 beforeEach(() => {
+	process.env.PI_CODING_AGENT_DIR = mkdtempSync(join(tmpdir(), "pi-hint-test-"));
 	delete process.env.PI_HINT_MODEL;
 	delete process.env.PI_HINT_THINKING;
 	delete process.env.PI_HINT_AUTO_MS;
@@ -122,10 +131,38 @@ test("sends the last exchange and earlier prompts, without tool results", async 
 	});
 });
 
-test("thinks at medium unless PI_HINT_THINKING says otherwise", async () => {
+test("takes model and thinking from pi-hint.json, and lets the environment override them", async () => {
+	const ask = async () => {
+		const t = setup();
+		t.press(TAB);
+		await settle();
+		return [t.state.requested, t.calls[0]?.options.reasoning];
+	};
+	expect(await ask()).toEqual(["github-copilot/claude-sonnet-5.6", "low"]);
+	writeConfig('{ "thinking": "high" }');
+	expect(await ask()).toEqual(["github-copilot/claude-sonnet-5.6", "high"]);
+	writeConfig('{ "model": "openrouter/vendor/small", "thinking": "off" }');
+	expect(await ask()).toEqual(["openrouter/vendor/small", undefined]);
+	process.env.PI_HINT_MODEL = "a/b";
+	process.env.PI_HINT_THINKING = "medium";
+	expect(await ask()).toEqual(["a/b", "medium"]);
+});
+
+test("reports a broken pi-hint.json instead of using the defaults", async () => {
+	for (const text of ["{ model: ", "null", '"text"']) {
+		writeConfig(text);
+		const t = setup();
+		t.press(TAB);
+		await settle();
+		expect(t.shown()).toContain("pi-hint.json, check its JSON");
+		expect(t.calls).toHaveLength(0);
+	}
+});
+
+test("thinks at low unless PI_HINT_THINKING says otherwise", async () => {
 	for (const [value, expected] of [
-		["", "medium"],
-		["low", "low"],
+		["", "low"],
+		["medium", "medium"],
 		["off", undefined],
 	] as const) {
 		process.env.PI_HINT_THINKING = value;
@@ -138,7 +175,7 @@ test("thinks at medium unless PI_HINT_THINKING says otherwise", async () => {
 	const t = setup();
 	t.press(TAB);
 	await settle();
-	expect(t.shown()).toBe("Unknown PI_HINT_THINKING level hgih");
+	expect(t.shown()).toBe("Unknown thinking level hgih");
 	expect(t.calls).toHaveLength(0);
 });
 

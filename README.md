@@ -77,16 +77,27 @@ Vendored from [Adobe's pi-session-search at `5a36613`](https://github.com/adobe/
 
 After a reply, press <kbd>Tab</kbd> in the empty editor. A small model suggests your next prompt below the editor. Press <kbd>Tab</kbd> again to insert it, then edit it or send it with <kbd>Enter</kbd>. <kbd>Esc</kbd> or typing dismisses it.
 
-| Setting            | Default                        | What it does                                                              |
-| ------------------ | ------------------------------ | ------------------------------------------------------------------------- |
-| `PI_HINT_MODEL`    | `github-copilot/gemini-helium` | Model for the hint, as `provider/model` from `pi --list-models`           |
-| `PI_HINT_THINKING` | `medium`                       | Thinking level: `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
-| `PI_HINT_AUTO_MS`  | unset (off)                    | Also ask without <kbd>Tab</kbd>, this many milliseconds after each reply  |
+To change the model or thinking level, create `~/.pi/agent/pi-hint.json` (or `$PI_CODING_AGENT_DIR/pi-hint.json`) and run `/reload`. Both keys are optional; these are the defaults:
 
-`/hint` shows the current settings. `/hint off` and `/hint on` toggle the extension for the session.
+```json
+{
+	"model": "github-copilot/claude-sonnet-5.6",
+	"thinking": "low"
+}
+```
+
+`model` is a `provider/model` from `pi --list-models`. `thinking` is `off`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`.
+
+| Environment variable | What it does                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------ |
+| `PI_HINT_MODEL`      | Overrides `model`                                                                          |
+| `PI_HINT_THINKING`   | Overrides `thinking`                                                                       |
+| `PI_HINT_AUTO_MS`    | Also asks without <kbd>Tab</kbd>, this many milliseconds after each reply (off by default) |
+
+`/hint` shows the current settings and the config path. `/hint off` and `/hint on` toggle the extension for the session.
 
 > [!NOTE]
-> - Each hint is a separate model request. It sends the end of your last prompt and of the reply, plus the start of up to five earlier prompts, to the provider of `PI_HINT_MODEL`. Tool results, images and thinking are left out, but the text itself can quote them.
+> - Each hint is a separate model request. It sends the end of your last prompt and of the reply, plus the start of up to five earlier prompts, to the provider of the hint model. Tool results, images and thinking are left out, but the text itself can quote them.
 > - <kbd>Tab</kbd> in an empty editor no longer opens Pi's file completion once the session has a finished reply. It still works after you type something.
 
 ## Development
